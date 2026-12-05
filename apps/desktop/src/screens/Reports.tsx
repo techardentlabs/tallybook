@@ -29,6 +29,7 @@ import { PayrollVoucherScreen } from './PayrollVoucher.tsx';
 import { isPayrollVoucher } from '@tallybook/core';
 import { saveTextFile } from '../files.ts';
 import { useFilter, useReportOptions } from './reportConfig.tsx';
+import { useRangeFilter, type Dates } from './RangeFilter.tsx';
 
 export function useSel(count: number) {
   const [sel, setSel] = useState(0);
@@ -560,12 +561,17 @@ const DB_DEFS = [
 ];
 
 export function DayBookReport({ typeId, range, title = 'Day Book' }: { typeId?: number; range?: { from: string; to: string }; title?: string } = {}) {
-  const { books, period, toast } = useStore();
+  const { books, period, setPeriod, toast } = useStore();
   const nav = useNav();
   const p = usePeriodKey();
   const cfg = useReportOptions('day-book', 'Day Book', DB_DEFS);
   const flt = useFilter();
-  const data = useLoad<DayBookRow[]>(() => dayBook(books.db, range?.from ?? period.from, range?.to ?? period.to, typeId), [period, typeId, range?.from, range?.to]);
+  // A register opens on its own range; the range filter can move it without touching the company period.
+  const [own, setOwn] = useState(range);
+  const dates: Dates = own ?? period;
+  const setDates = useCallback((d: Dates) => (own ? setOwn(d) : setPeriod(d.from, d.to)), [own, setPeriod]);
+  const rf = useRangeFilter({ mode: 'daybook', fixedType: !!typeId, dates, setDates });
+  const data = useLoad<DayBookRow[]>(() => dayBook(books.db, dates.from, dates.to, typeId, rf.filter), [dates.from, dates.to, typeId, rf.filter]);
   const rows = useMemo(() => (data ?? []).filter((r) => (cfg.values.cancelled || !r.cancelled) && flt.match(r.particulars, r.type, r.number, fmtDate(r.date))), [data, cfg.values.cancelled, flt]);
   const { sel, setSel, keys } = useSel(rows.length);
   const open = (i: number) => {
@@ -576,12 +582,13 @@ export function DayBookReport({ typeId, range, title = 'Day Book' }: { typeId?: 
   };
   useScreen({
     title,
-    keys: { ...keys, ...p.key, ...cfg.key, ...flt.key, Enter: () => open(sel), 'Alt+A': () => nav.push(<VoucherScreen typeName="Payment" />) },
-    buttons: [p.button, cfg.button, flt.button, { key: 'Alt+A', label: 'Add Vch', run: () => nav.push(<VoucherScreen typeName="Payment" />) }],
+    keys: { ...keys, ...p.key, ...cfg.key, ...flt.key, ...rf.key, Enter: () => open(sel), 'Alt+A': () => nav.push(<VoucherScreen typeName="Payment" />) },
+    buttons: [p.button, cfg.button, flt.button, rf.button, { key: 'Alt+A', label: 'Add Vch', run: () => nav.push(<VoucherScreen typeName="Payment" />) }],
   });
   const total = rows.filter((r) => !r.cancelled).reduce((s, r) => s + r.debit, 0);
   return (
-    <Frame title={title}>
+    <Frame title={title} subtitle={own ? `${fmtDate(own.from)} to ${fmtDate(own.to)}` : undefined}>
+      {rf.bar}
       {flt.bar}
       <table className="w-full">
         <thead>
@@ -614,7 +621,7 @@ export function DayBookReport({ typeId, range, title = 'Day Book' }: { typeId?: 
           )}
         </tbody>
       </table>
-      {data && rows.length === 0 && <div className="py-3 text-tb-muted">No vouchers in this period. Press F4–F9 to create one.</div>}
+      {data && rows.length === 0 && <div className="py-3 text-tb-muted">{rf.active || flt.active ? 'No vouchers match the filter.' : 'No vouchers in this period. Press F4–F9 to create one.'}</div>}
     </Frame>
   );
 }
@@ -626,10 +633,12 @@ const LV_DEFS = [
 ];
 
 export function LedgerReport({ ledgerId }: { ledgerId: number }) {
-  const { books, period } = useStore();
+  const { books, period, setPeriod } = useStore();
   const nav = useNav();
   const p = usePeriodKey();
-  const data = useLoad<LR>(() => ledgerVouchers(books.db, ledgerId, period.from, period.to), [period, ledgerId]);
+  const setDates = useCallback((d: Dates) => setPeriod(d.from, d.to), [setPeriod]);
+  const rf = useRangeFilter({ mode: 'ledger', dates: period, setDates });
+  const data = useLoad<LR>(() => ledgerVouchers(books.db, ledgerId, period.from, period.to, rf.filter), [period, ledgerId, rf.filter]);
   const cfg = useReportOptions('ledger', 'Ledger Vouchers', LV_DEFS);
   const flt = useFilter();
   const lines = useMemo(() => (data?.lines ?? []).filter((l) => flt.match(l.particulars, l.type, l.number, fmtDate(l.date))), [data, flt]);
@@ -637,12 +646,16 @@ export function LedgerReport({ ledgerId }: { ledgerId: number }) {
   const open = (i: number) => lines[i] && void isPayrollVoucher(books.db, lines[i].voucher_id).then((p) => nav.push(p ? <PayrollVoucherScreen voucherId={lines[i].voucher_id} /> : <VoucherScreen voucherId={lines[i].voucher_id} />));
   useScreen({
     title: 'Ledger Vouchers',
-    keys: { ...keys, ...p.key, ...cfg.key, ...flt.key, Enter: () => open(sel) },
-    buttons: [p.button, cfg.button, flt.button],
+    keys: { ...keys, ...p.key, ...cfg.key, ...flt.key, ...rf.key, Enter: () => open(sel) },
+    buttons: [p.button, cfg.button, flt.button, rf.button],
   });
   if (!data) return null;
+  // With any filter on, also total just the visible lines; the period totals and balances below stay unfiltered.
+  const shownDr = lines.reduce((s, l) => s + l.debit, 0);
+  const shownCr = lines.reduce((s, l) => s + l.credit, 0);
   return (
     <Frame title={`Ledger: ${data.ledger.name}`}>
+      {rf.bar}
       {flt.bar}
       <table className="w-full">
         <thead>
@@ -672,6 +685,19 @@ export function LedgerReport({ ledgerId }: { ledgerId: number }) {
               {cfg.values.balance && <td className="px-2 text-right tabular-nums">{fmtDrCr(l.balance)}</td>}
             </tr>
           ))}
+          {lines.length === 0 && (rf.active || flt.active) && (
+            <tr>
+              <td colSpan={7} className="px-2 py-2 text-tb-muted">No entries match the filter.</td>
+            </tr>
+          )}
+          {(rf.active || flt.active) && (
+            <tr className="font-bold">
+              <td colSpan={4} className="border-t border-tb-ink px-2">Filtered Total ({lines.length} {lines.length === 1 ? 'entry' : 'entries'})</td>
+              <td className="border-t border-tb-ink px-2 text-right tabular-nums">{fmtAmount(shownDr, false)}</td>
+              <td className="border-t border-tb-ink px-2 text-right tabular-nums">{fmtAmount(shownCr, false)}</td>
+              <td className="border-t border-tb-ink px-2" />
+            </tr>
+          )}
           <tr className="font-bold">
             <td colSpan={4} className="border-t border-tb-ink px-2">Current Total</td>
             <td className="border-t border-tb-ink px-2 text-right tabular-nums">{fmtAmount(data.debit, false)}</td>
