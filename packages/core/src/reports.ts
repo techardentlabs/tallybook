@@ -296,6 +296,119 @@ export async function balanceSheet(db: Db, from: string, to: string): Promise<Ba
   };
 }
 
+/**
+ * Range filter for voucher lists (Day Book, registers, Ledger Vouchers). Every condition that is set must hold (AND).
+ *
+ * Ledger, group, side and amount describe one entry, and they are all checked against the same entry row:
+ * "ledger Cash, Credit, 500 to 1,000" means a voucher with a Cash credit of 500 to 1,000, not a voucher that
+ * touches Cash somewhere and has a 500 to 1,000 credit elsewhere.
+ *
+ * - Day Book: ledger/group pick the entry. With no ledger or group set, the amount range applies to the voucher
+ *   total and side is ignored.
+ * - Ledger Vouchers: side and amount apply to this ledger's own line. Ledger/group mean the counter ledger: the
+ *   voucher must also have an entry in that ledger or group.
+ *
+ * Amounts are in paise and inclusive. A blank or zero limit is no limit. Text conditions are case-insensitive
+ * "contains" matches.
+ */
+export interface VoucherFilter {
+  ledgerId?: number | null;
+  /** The group and every group under it. */
+  groupId?: number | null;
+  typeId?: number | null;
+  side?: 'dr' | 'cr' | null;
+  minAmount?: number | null;
+  maxAmount?: number | null;
+  number?: string;
+  reference?: string;
+  /** Matches the voucher narration or any entry narration. */
+  narration?: string;
+}
+
+export function isFilterActive(f: VoucherFilter | null | undefined): boolean {
+  if (!f) return false;
+  return !!(f.ledgerId || f.groupId || f.typeId || f.side || f.minAmount || f.maxAmount || f.number?.trim() || f.reference?.trim() || f.narration?.trim());
+}
+
+function likeArg(text: string): string {
+  return `%${text.trim().replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+}
+
+async function groupAndBelow(db: Db, groupId: number): Promise<number[]> {
+  const tree = await loadTree(db);
+  const out: number[] = [];
+  const walk = (id: number) => {
+    out.push(id);
+    for (const c of tree.children.get(id) ?? []) walk(c.id);
+  };
+  if (tree.byId.has(groupId)) walk(groupId);
+  return out;
+}
+
+interface Sql {
+  sql: string;
+  params: (string | number)[];
+}
+
+function amountSql(expr: string, f: VoucherFilter): Sql {
+  const parts: string[] = [];
+  const params: number[] = [];
+  if (f.minAmount && f.minAmount > 0) {
+    parts.push(`${expr} >= ?`);
+    params.push(f.minAmount);
+  }
+  if (f.maxAmount && f.maxAmount > 0) {
+    parts.push(`${expr} <= ?`);
+    params.push(f.maxAmount);
+  }
+  return { sql: parts.map((p) => ` AND ${p}`).join(''), params };
+}
+
+/** Conditions on entry `alias`'s ledger: the ledger itself and/or its group. */
+async function entryLedgerSql(db: Db, alias: string, f: VoucherFilter): Promise<Sql> {
+  let sql = '';
+  const params: (string | number)[] = [];
+  if (f.ledgerId) {
+    sql += ` AND ${alias}.ledger_id = ?`;
+    params.push(f.ledgerId);
+  }
+  if (f.groupId) {
+    const ids = await groupAndBelow(db, f.groupId);
+    if (!ids.length) return { sql: ' AND 0', params: [] };
+    sql += ` AND ${alias}.ledger_id IN (SELECT id FROM ledgers WHERE group_id IN (${ids.map(() => '?').join(', ')}))`;
+    params.push(...ids);
+  }
+  return { sql, params };
+}
+
+/** Voucher-level conditions on `v`: type, number, reference, narration. */
+function voucherSql(f: VoucherFilter): Sql {
+  let sql = '';
+  const params: (string | number)[] = [];
+  if (f.typeId) {
+    sql += ' AND v.type_id = ?';
+    params.push(f.typeId);
+  }
+  if (f.number?.trim()) {
+    sql += " AND v.number LIKE ? ESCAPE '\\'";
+    params.push(likeArg(f.number));
+  }
+  if (f.reference?.trim()) {
+    sql += " AND v.reference LIKE ? ESCAPE '\\'";
+    params.push(likeArg(f.reference));
+  }
+  if (f.narration?.trim()) {
+    const arg = likeArg(f.narration);
+    sql += " AND (v.narration LIKE ? ESCAPE '\\' OR EXISTS (SELECT 1 FROM entries en WHERE en.voucher_id = v.id AND en.narration LIKE ? ESCAPE '\\'))";
+    params.push(arg, arg);
+  }
+  return { sql, params };
+}
+
+function sideSql(expr: string, side: VoucherFilter['side']): string {
+  return side === 'dr' ? ` AND ${expr} > 0` : side === 'cr' ? ` AND ${expr} < 0` : '';
+}
+
 export interface DayBookRow {
   id: number;
   date: string;
@@ -307,12 +420,26 @@ export interface DayBookRow {
   credit: number;
 }
 
-export async function dayBook(db: Db, from: string, to: string, typeId?: number | null): Promise<DayBookRow[]> {
+/** `typeId` is the register's fixed voucher type; `filter` narrows further and is ANDed with it. */
+export async function dayBook(db: Db, from: string, to: string, typeId?: number | null, filter: VoucherFilter = {}): Promise<DayBookRow[]> {
   const params: (string | number)[] = [from, to];
   let clause = '';
   if (typeId) {
     clause = ' AND v.type_id = ?';
     params.push(typeId);
+  }
+  const vs = voucherSql(filter);
+  clause += vs.sql;
+  params.push(...vs.params);
+  if (filter.ledgerId || filter.groupId) {
+    const led = await entryLedgerSql(db, 'fe', filter);
+    const amt = amountSql('ABS(fe.amount)', filter);
+    clause += ` AND EXISTS (SELECT 1 FROM entries fe WHERE fe.voucher_id = v.id${led.sql}${sideSql('fe.amount', filter.side)}${amt.sql})`;
+    params.push(...led.params, ...amt.params);
+  } else {
+    const amt = amountSql('COALESCE((SELECT SUM(amount) FROM entries WHERE voucher_id = v.id AND amount > 0), 0)', filter);
+    clause += amt.sql;
+    params.push(...amt.params);
   }
   const vouchers = await db.select<{ id: number; date: string; number: string; type: string; parent: string; party: string | null; cancelled: number; total: number }>(
     `SELECT v.id, v.date, v.number, v.cancelled, t.name AS type, t.parent, p.name AS party,
@@ -374,9 +501,11 @@ export interface LedgerReport {
   credit: number;
   closing: number;
   lines: LedgerLine[];
+  /** Set when a filter was given: totals of the lines that matched. Opening, closing and running balances stay unfiltered. */
+  filtered?: { debit: number; credit: number; count: number };
 }
 
-export async function ledgerVouchers(db: Db, ledgerId: number, from: string, to: string): Promise<LedgerReport> {
+export async function ledgerVouchers(db: Db, ledgerId: number, from: string, to: string, filter: VoucherFilter = {}): Promise<LedgerReport> {
   const ledger = await one<{ id: number; name: string; group_name: string; group_id: number }>(
     db,
     'SELECT l.id, l.name, l.group_id, g.name AS group_name FROM ledgers l JOIN groups g ON g.id = l.group_id WHERE l.id = ?',
@@ -386,22 +515,40 @@ export async function ledgerVouchers(db: Db, ledgerId: number, from: string, to:
   const tree = await loadTree(db);
   const stat = (await ledgerStats(db, tree, from, to)).find((s) => s.id === ledgerId)!;
   const cut = await postDatedCut(db);
-  const rows = await db.select<{ voucher_id: number; date: string; number: string; type: string; amount: number; particulars: string | null }>(
+  // The filter becomes a `hit` flag rather than a WHERE clause, so running balances still include every line.
+  const active = isFilterActive(filter);
+  let hit = '1';
+  const hitParams: (string | number)[] = [];
+  if (active) {
+    const vs = voucherSql(filter);
+    const amt = amountSql('ABS(e.amount)', filter);
+    let cond = `1${vs.sql}${sideSql('e.amount', filter.side)}${amt.sql}`;
+    hitParams.push(...vs.params, ...amt.params);
+    if (filter.ledgerId || filter.groupId) {
+      const led = await entryLedgerSql(db, 'ce', filter);
+      cond += ` AND EXISTS (SELECT 1 FROM entries ce WHERE ce.voucher_id = v.id AND ce.id != e.id${led.sql})`;
+      hitParams.push(...led.params);
+    }
+    hit = `CASE WHEN ${cond} THEN 1 ELSE 0 END`;
+  }
+  const rows = await db.select<{ voucher_id: number; date: string; number: string; type: string; amount: number; particulars: string | null; hit: number }>(
     `SELECT v.id AS voucher_id, v.date, v.number, t.name AS type, e.amount,
        (SELECT l2.name FROM entries e2 JOIN ledgers l2 ON l2.id = e2.ledger_id
          WHERE e2.voucher_id = v.id AND e2.id != e.id
-         ORDER BY ABS(e2.amount) DESC, e2.seq LIMIT 1) AS particulars
+         ORDER BY ABS(e2.amount) DESC, e2.seq LIMIT 1) AS particulars,
+       ${hit} AS hit
      FROM entries e
      JOIN vouchers v ON v.id = e.voucher_id
      JOIN voucher_types t ON t.id = v.type_id
      WHERE e.ledger_id = ? AND v.date >= ? AND v.date <= ?${cut.sql}
      ORDER BY v.date, v.id, e.seq`,
-    [ledgerId, from, to, ...cut.params]
+    [...hitParams, ledgerId, from, to, ...cut.params]
   );
   let running = stat.opening;
-  const lines = rows.map((r) => {
+  const all = rows.map((r) => {
     running += r.amount;
     return {
+      hit: !!r.hit,
       voucher_id: r.voucher_id,
       date: r.date,
       number: r.number,
@@ -412,7 +559,10 @@ export async function ledgerVouchers(db: Db, ledgerId: number, from: string, to:
       balance: running,
     };
   });
-  return { from, to, ledger, opening: stat.opening, debit: stat.debit, credit: stat.credit, closing: stat.closing, lines };
+  const lines: LedgerLine[] = all.filter((l) => l.hit).map(({ hit: _hit, ...l }) => l);
+  const report: LedgerReport = { from, to, ledger, opening: stat.opening, debit: stat.debit, credit: stat.credit, closing: stat.closing, lines };
+  if (active) report.filtered = { debit: lines.reduce((s, l) => s + l.debit, 0), credit: lines.reduce((s, l) => s + l.credit, 0), count: lines.length };
+  return report;
 }
 
 export interface OutstandingBill {
