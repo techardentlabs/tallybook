@@ -123,7 +123,7 @@ export function BomListScreen({ itemId }: { itemId: number }) {
   };
   const remove = async () => {
     const b = ref.current.list[ref.current.sel];
-    if (!b || !(await dialogs.confirm(`Delete BOM "${b.name}" ?`, { title: 'Delete', def: false }))) return;
+    if (!b || !(await dialogs.confirm(`Delete BOM "${b.name}" ?`, { title: 'Delete' }))) return;
     try {
       await deleteBom(books.db, b.id);
       bump();
@@ -273,11 +273,11 @@ export function BomComponentsScreen({ itemId, bomId, name: presetName }: { itemI
     if (await dialogs.confirm('Accept ?', { title: 'Accept', corner: true })) void save();
   };
   const leave = async () => {
-    if (dirty.current && !(await dialogs.confirm('Quit ?', { title: 'Quit', def: false }))) return;
+    if (dirty.current && !(await dialogs.confirm('Quit ?', { title: 'Quit' }))) return;
     nav.pop();
   };
   const remove = async () => {
-    if (!cur || !(await dialogs.confirm('Delete ?', { title: 'Delete', def: false }))) return;
+    if (!cur || !(await dialogs.confirm('Delete ?', { title: 'Delete' }))) return;
     await deleteBom(books.db, cur.id);
     bump();
     toast('BOM deleted', 'ok');
@@ -745,18 +745,18 @@ export function ManufacturingJournalScreen({ voucherId, typeId }: { voucherId?: 
     if (await dialogs.confirm('Accept ?', { title: 'Accept', yes: 'Yes', no: 'No', corner: true })) void save();
   };
   const leave = async () => {
-    if (dirty.current && !(await dialogs.confirm('Quit ?', { title: 'Quit', def: false }))) return;
+    if (dirty.current && !(await dialogs.confirm('Quit ?', { title: 'Quit' }))) return;
     nav.pop();
   };
   const remove = async () => {
-    if (!voucherId || !(await dialogs.confirm('Delete ?', { title: 'Delete', def: false }))) return;
+    if (!voucherId || !(await dialogs.confirm('Delete ?', { title: 'Delete' }))) return;
     await books.deleteVoucher(voucherId);
     bump();
     toast('Voucher deleted', 'ok');
     nav.pop();
   };
   const cancelVch = async () => {
-    if (!voucherId || !(await dialogs.confirm('Cancel Voucher ?', { title: 'Cancel voucher', def: false }))) return;
+    if (!voucherId || !(await dialogs.confirm('Cancel Voucher ?', { title: 'Cancel voucher' }))) return;
     await books.cancelVoucher(voucherId);
     bump();
     toast('Voucher cancelled', 'ok');

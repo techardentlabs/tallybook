@@ -96,7 +96,7 @@ export function BudgetForm({ id }: { id?: number }) {
   };
 
   const remove = async () => {
-    if (!cur || !(await dialogs.confirm('Delete ?', { title: 'Delete', def: false }))) return;
+    if (!cur || !(await dialogs.confirm('Delete ?', { title: 'Delete' }))) return;
     try {
       await deleteBudget(books.db, cur.id);
       bump();

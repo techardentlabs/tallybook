@@ -275,7 +275,7 @@ export function ChequeListScreen({ ledgerId, status, bookId, notInRange }: { led
   const cancel = async () => {
     const chosen = multi.chosen(cur).filter((c) => c.status === 'Available' || c.status === 'Unreconciled' || c.status === 'Blank Cheque');
     if (!chosen.length) return toast('Select cheques that can be cancelled', 'err');
-    if (!(await dialogs.confirm(`Cancel ${chosen.length} cheque${chosen.length > 1 ? 's' : ''}?`, { title: 'Cancel Cheque', def: false }))) return;
+    if (!(await dialogs.confirm(`Cancel ${chosen.length} cheque${chosen.length > 1 ? 's' : ''}?`, { title: 'Cancel Cheque' }))) return;
     try {
       for (const c of chosen) await cancelCheque(books.db, ledgerId, c.inst_no, todayIso());
       multi.clear();

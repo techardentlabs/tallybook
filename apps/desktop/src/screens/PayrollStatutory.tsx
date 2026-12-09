@@ -40,7 +40,7 @@ export function PfMonthlyStatementReport() {
     const f = await ecrFile(books.db, month.from);
     if (!f.rows.length) return toast(`No PF contributions for ${monthLabel(month.from)}`, 'err');
     const head = single ? '' : `The ECR is prepared for the wage month ${monthLabel(month.from)} only. `;
-    if ((f.errors.length || head) && !(await dialogs.confirm(<div>{head}{f.errors.map((e) => <div key={e}>{e}</div>)}<div className="mt-2">Export the ECR file ?</div></div>, { title: 'Export ECR', def: !f.errors.length }))) return;
+    if ((f.errors.length || head) && !(await dialogs.confirm(<div>{head}{f.errors.map((e) => <div key={e}>{e}</div>)}<div className="mt-2">Export the ECR file ?</div></div>, { title: 'Export ECR' }))) return;
     if (await saveTextFile(`ECR_${month.from.slice(0, 7).replace('-', '')}.txt`, f.text, 'text/plain')) toast('ECR file exported', 'ok');
   };
   useScreen({
@@ -167,7 +167,7 @@ export function EsiMonthlyStatementReport() {
     const f = await esiMonthlyUpload(books.db, month.from);
     if (f.rows.length < 2) return toast(`No ESI contributions for ${monthLabel(month.from)}`, 'err');
     const head = single ? '' : `The upload file is prepared for ${monthLabel(month.from)} only. `;
-    if ((f.errors.length || head) && !(await dialogs.confirm(<div>{head}{f.errors.map((e) => <div key={e}>{e}</div>)}<div className="mt-2">Export the monthly contribution file ?</div></div>, { title: 'Export ESI', def: !f.errors.length }))) return;
+    if ((f.errors.length || head) && !(await dialogs.confirm(<div>{head}{f.errors.map((e) => <div key={e}>{e}</div>)}<div className="mt-2">Export the monthly contribution file ?</div></div>, { title: 'Export ESI' }))) return;
     if (await saveBinaryFile(`ESI_MC_${month.from.slice(0, 7).replace('-', '')}.xlsx`, buildXlsx([{ name: 'Sheet1', rows: f.rows }]), XLSX_MIME)) toast('ESI monthly contribution file exported', 'ok');
   };
   useScreen({

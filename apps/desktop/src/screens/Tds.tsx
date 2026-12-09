@@ -105,7 +105,7 @@ function FormScreen({ title, fields, onSave, onDelete, width = 'max-w-xl', label
     }
   };
   const remove = async () => {
-    if (!onDelete || !(await dialogs.confirm('Delete ?', { title: 'Delete', def: false }))) return;
+    if (!onDelete || !(await dialogs.confirm('Delete ?', { title: 'Delete' }))) return;
     try {
       await onDelete();
       bump();
@@ -915,7 +915,7 @@ export function EtdsExportScreen({ kind, quarterDate }: { kind: TaxKind; quarter
   };
   const save = async () => {
     if (!data) return;
-    if (data.errors.length && !(await dialogs.confirm('The statement has exceptions and will be rejected by the File Validation Utility. Export anyway ?', { title: 'Export', def: false }))) return;
+    if (data.errors.length && !(await dialogs.confirm('The statement has exceptions and will be rejected by the File Validation Utility. Export anyway ?', { title: 'Export' }))) return;
     if (await saveTextFile(data.file_name, data.text, 'text/plain')) toast(`Form ${data.form} exported`, 'ok');
   };
   useScreen({

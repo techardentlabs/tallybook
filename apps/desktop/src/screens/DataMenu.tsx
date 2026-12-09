@@ -104,7 +104,7 @@ export function DataMenu() {
     } catch {
       return toast('This is not a TallyBook backup file', 'err');
     }
-    if (!(await dialogs.confirm('Restoring replaces ALL data in this company with the backup. Continue?', { title: 'Restore', def: false }))) return;
+    if (!(await dialogs.confirm('Restoring replaces ALL data in this company with the backup. Continue?', { title: 'Restore' }))) return;
     if (backupNeedsPassword(data)) {
       setAsk({
         title: 'Restore',

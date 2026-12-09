@@ -70,7 +70,7 @@ export function MasterShell({
     }
   };
   const remove = async () => {
-    if (!onDelete || !(await dialogs.confirm('Delete ?', { title: 'Delete', def: false }))) return;
+    if (!onDelete || !(await dialogs.confirm('Delete ?', { title: 'Delete' }))) return;
     try {
       await onDelete();
       bump();

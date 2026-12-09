@@ -262,7 +262,7 @@ export function CurrencyForm({ id, onSaved }: { id?: number; onSaved?: (c: Curre
   }, [dialogs, save]);
 
   const remove = async () => {
-    if (!cur || !(await dialogs.confirm('Delete ?', { title: 'Delete', def: false }))) return;
+    if (!cur || !(await dialogs.confirm('Delete ?', { title: 'Delete' }))) return;
     try {
       await deleteCurrency(books.db, cur.id);
       bump();
@@ -317,7 +317,7 @@ export function CurrencyList() {
   const multi = () => nav.push(<MultiMasters />);
   const del = async () => {
     const c = rows[sel];
-    if (!c || !(await dialogs.confirm('Delete ?', { title: 'Delete', def: false }))) return;
+    if (!c || !(await dialogs.confirm('Delete ?', { title: 'Delete' }))) return;
     try {
       await deleteCurrency(books.db, c.id);
       bump();

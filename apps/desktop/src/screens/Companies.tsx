@@ -178,7 +178,7 @@ export function ChangeVaultScreen() {
         : v.next
           ? 'Are you sure you want to alter the TallyVault password?'
           : 'Remove TallyVault encryption? The company data will be stored without encryption.';
-      if (!(await dialogs.confirm(question, { title: 'TallyVault', def: false }))) return;
+      if (!(await dialogs.confirm(question, { title: 'TallyVault' }))) return;
       setBusy(true);
       await vault().change(encrypted ? v.old : '', v.next);
       toast(!encrypted ? 'Company data encrypted with TallyVault' : v.next ? 'TallyVault password changed' : 'TallyVault encryption removed', 'ok');
@@ -216,7 +216,7 @@ export function useCompanyKeys(): { keys: Record<string, () => void>; button: Bt
   const dialogs = useDialogs();
   const guard = (run: () => void) => () => {
     if (!hasUnsaved()) return run();
-    void dialogs.confirm('Quit without saving the voucher ?', { title: 'Quit', def: false, corner: true }).then((yes) => yes && run());
+    void dialogs.confirm('Quit without saving the voucher ?', { title: 'Quit', corner: true }).then((yes) => yes && run());
   };
   const change = guard(() => nav.push(<CompanyListScreen title="Change Company" />));
   return {

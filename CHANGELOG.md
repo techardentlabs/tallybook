@@ -7,6 +7,9 @@ All notable changes to TallyBook are recorded here. The format follows [Keep a C
 ### Added
 - Range filter (Alt+F12) on the Day Book, voucher registers and Ledger Vouchers. It filters by period, ledger, group (including its sub-groups), debit or credit, amount from/to, voucher type, voucher number, reference and narration, and every condition must match. In the Day Book, ledger, side and amount are checked on the same entry. In Ledger Vouchers they apply to the ledger's own line, and Ledger/Group mean the other side of the voucher. Running balances, opening and closing stay unfiltered, and a Filtered Total row shows the totals of the visible lines.
 
+### Fixed
+- Yes/No prompts (Quit, Accept, Delete and the rest) answer from the keyboard on macOS: Return or Enter takes Yes, Esc or N takes No, Y takes Yes, and the arrows or Tab move the highlight. Before, the field under the prompt could swallow Return, so Esc then Return did not quit a voucher and Yes had to be clicked. Every prompt now starts on Yes, as in TallyPrime.
+
 ## [0.3.2] - 2026-11-17
 
 ### Fixed

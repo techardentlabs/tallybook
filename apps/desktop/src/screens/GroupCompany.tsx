@@ -68,7 +68,7 @@ export function GroupCompanyForm({ alterId }: { alterId?: string }) {
 
   const remove = async () => {
     if (!alterId) return;
-    if (!(await dialogs.confirm('Delete this Group Company? The member companies are not affected.', { title: 'Delete', def: false }))) return;
+    if (!(await dialogs.confirm('Delete this Group Company? The member companies are not affected.', { title: 'Delete' }))) return;
     try {
       await deleteGroup(alterId);
       toast('Group Company deleted', 'ok');

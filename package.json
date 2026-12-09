@@ -4,7 +4,7 @@
   "license": "GPL-3.0-only",
   "private": true,
   "scripts": {
-    "test": "pnpm --filter @tallybook/core test",
+    "test": "pnpm --filter @tallybook/core --filter @tallybook/desktop test",
     "dev": "pnpm --filter @tallybook/desktop dev",
     "desktop": "pnpm --filter @tallybook/desktop tauri dev",
     "version": "node scripts/version.mjs",

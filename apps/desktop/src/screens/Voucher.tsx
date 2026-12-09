@@ -440,7 +440,7 @@ function Editor({ type, ledgers, groups, source, batchMap, forexMap, editing }: 
   const leave = async () => {
     if (billReq) return;
     if (dirty || body.current?.isDirty()) {
-      const yes = await dialogs.confirm('Quit ?', { title: 'Quit', def: false });
+      const yes = await dialogs.confirm('Quit ?', { title: 'Quit' });
       if (!yes) return;
     }
     nav.pop();
@@ -449,7 +449,7 @@ function Editor({ type, ledgers, groups, source, batchMap, forexMap, editing }: 
   const remove = async () => {
     if (!editing || !source) return;
     if (!canVoucher(currentUser(), type.name, type.parent, 'delete')) return showAccessDenied();
-    if (!(await dialogs.confirm('Delete ?', { title: 'Delete', def: false }))) return;
+    if (!(await dialogs.confirm('Delete ?', { title: 'Delete' }))) return;
     await books.deleteVoucher(source.id);
     bump();
     toast('Voucher deleted', 'ok');
@@ -459,7 +459,7 @@ function Editor({ type, ledgers, groups, source, batchMap, forexMap, editing }: 
   const cancelVoucher = async () => {
     if (!editing || !source) return;
     if (!canVoucher(currentUser(), type.name, type.parent, 'delete')) return showAccessDenied();
-    if (!(await dialogs.confirm('Cancel Voucher ?', { title: 'Cancel voucher', def: false }))) return;
+    if (!(await dialogs.confirm('Cancel Voucher ?', { title: 'Cancel voucher' }))) return;
     await books.cancelVoucher(source.id);
     bump();
     toast('Voucher cancelled', 'ok');

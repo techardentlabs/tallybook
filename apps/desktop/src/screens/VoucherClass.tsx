@@ -139,7 +139,7 @@ export function VoucherClassForm({ typeId, id, initialName = '' }: { typeId: num
   };
 
   const remove = async () => {
-    if (!cur || !(await dialogs.confirm('Delete ?', { title: 'Delete', def: false }))) return;
+    if (!cur || !(await dialogs.confirm('Delete ?', { title: 'Delete' }))) return;
     try {
       await deleteVoucherClass(books.db, cur.id);
       bump();
@@ -587,7 +587,7 @@ export function VoucherTypeOptionsScreen({ typeId }: { typeId: number }) {
                   e.preventDefault();
                   e.stopPropagation();
                   void (async () => {
-                    if (await dialogs.confirm('Delete ?', { title: 'Delete', def: false })) {
+                    if (await dialogs.confirm('Delete ?', { title: 'Delete' })) {
                       await deleteVoucherClass(books.db, c.id);
                       bump();
                     }

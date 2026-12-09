@@ -454,13 +454,13 @@ export function PayrollVoucherScreen({ voucherId }: { voucherId?: number }) {
 
   const leave = async () => {
     if (dirty || blocks.current?.isDirty()) {
-      if (!(await dialogs.confirm('Quit ?', { title: 'Quit', def: false }))) return;
+      if (!(await dialogs.confirm('Quit ?', { title: 'Quit' }))) return;
     }
     nav.pop();
   };
   const remove = async () => {
     if (!editing) return;
-    if (!(await dialogs.confirm('Delete ?', { title: 'Delete', def: false }))) return;
+    if (!(await dialogs.confirm('Delete ?', { title: 'Delete' }))) return;
     try {
       await deletePayrollVoucher(books, voucherId!);
       bump();
@@ -639,7 +639,7 @@ export function AttendanceVoucherScreen() {
   };
   const leave = async () => {
     if (dirty || blocks.current?.isDirty()) {
-      if (!(await dialogs.confirm('Quit ?', { title: 'Quit', def: false }))) return;
+      if (!(await dialogs.confirm('Quit ?', { title: 'Quit' }))) return;
     }
     nav.pop();
   };

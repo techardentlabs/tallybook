@@ -1383,7 +1383,7 @@ export function OrderDetailsReport({ kind, itemId, dueOnly = true }: { kind: 'Sa
   const cur: OrderRow | undefined = rows[ctl.sel];
   const pickItem = async () => nav.push(<SelectList title="Order Details" heading="List of Stock Items" items={await loadStockItems(books.db)} popOnSelect onSelect={(i) => setItem(Number(i.id))} />);
   const preclose = async () => {
-    if (!cur || !(await dialogs.confirm(`Preclose ${kind.toLowerCase()} order ${cur.number} for ${cur.item}?`, { title: 'Preclose Orders', def: false }))) return;
+    if (!cur || !(await dialogs.confirm(`Preclose ${kind.toLowerCase()} order ${cur.number} for ${cur.item}?`, { title: 'Preclose Orders' }))) return;
     await setOrderPreclosed(books.db, [cur.movement_id], true);
     bump();
     toast('Order preclosed', 'ok');

@@ -101,8 +101,8 @@ export function CompanySecurityScreen() {
       if (!(await vault().verify(v.vaultCurrent))) throw new Error('Incorrect current TallyVault password');
     }
     const ok = removing
-      ? await dialogs.confirm('Remove TallyVault encryption? The company data will be stored without encryption.', { title: 'TallyVault', def: false })
-      : await dialogs.confirm(`${VAULT_WARNING} Encrypt the company data with this password?`, { title: 'TallyVault', def: false });
+      ? await dialogs.confirm('Remove TallyVault encryption? The company data will be stored without encryption.', { title: 'TallyVault' })
+      : await dialogs.confirm(`${VAULT_WARNING} Encrypt the company data with this password?`, { title: 'TallyVault' });
     if (!ok) return null;
     return { current: encrypted ? v.vaultCurrent : '', next: removing ? '' : v.vault };
   };
@@ -115,7 +115,7 @@ export function CompanySecurityScreen() {
       const enabling = isYes(v.use) && !enabled;
       const disabling = !isYes(v.use) && !!enabled;
       if (enabling && v.password !== v.repeat) throw new Error('Passwords do not match');
-      if (disabling && !(await dialogs.confirm('Disable security control and remove all users?', { title: 'Security', def: false }))) return;
+      if (disabling && !(await dialogs.confirm('Disable security control and remove all users?', { title: 'Security' }))) return;
       if (plan) {
         await vault().change(plan.current, plan.next);
         setEncrypted(vault().encrypted());
@@ -167,7 +167,7 @@ export function UsersAndPasswordsScreen() {
   const open = (name?: string) => nav.push(<UserForm username={name} />);
   const remove = async () => {
     const u = users[sel];
-    if (!u || !(await dialogs.confirm(`Remove user ${u.username}?`, { title: 'Delete', def: false }))) return;
+    if (!u || !(await dialogs.confirm(`Remove user ${u.username}?`, { title: 'Delete' }))) return;
     try {
       await removeUser(books.db, u.username);
       bump();

@@ -55,7 +55,7 @@ export function PriceLevelForm({ id }: { id?: number }) {
     }
   };
   const remove = async () => {
-    if (!id || !(await dialogs.confirm('Delete ?', { title: 'Delete', def: false }))) return;
+    if (!id || !(await dialogs.confirm('Delete ?', { title: 'Delete' }))) return;
     try {
       await deletePriceLevel(books.db, id);
       bump();

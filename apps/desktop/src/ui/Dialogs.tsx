@@ -1,14 +1,15 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { fmtDate, parseDate } from '@tallybook/core';
 import { useScreen } from '../registry.ts';
 import { useStore } from '../store.tsx';
+import { listenConfirmKeys } from './confirmKeys.ts';
 
 type Pending =
-  | { kind: 'confirm'; message: ReactNode; title: string; yes: string; no: string; def: boolean; corner: boolean; resolve: (v: boolean) => void }
+  | { kind: 'confirm'; message: ReactNode; title: string; yes: string; no: string; corner: boolean; resolve: (v: boolean) => void }
   | { kind: 'period'; from: string; to: string; resolve: (v: { from: string; to: string } | null) => void };
 
 interface Dialogs {
-  confirm: (message: ReactNode, opts?: { title?: string; yes?: string; no?: string; def?: boolean; corner?: boolean }) => Promise<boolean>;
+  confirm: (message: ReactNode, opts?: { title?: string; yes?: string; no?: string; corner?: boolean }) => Promise<boolean>;
   askPeriod: (from: string, to: string) => Promise<{ from: string; to: string } | null>;
 }
 
@@ -19,7 +20,7 @@ export function DialogProvider({ children }: { children: ReactNode }) {
   const confirm = useCallback<Dialogs['confirm']>(
     (message, opts = {}) =>
       new Promise((resolve) =>
-        setPending({ kind: 'confirm', message, title: opts.title ?? 'Confirm', yes: opts.yes ?? 'Yes', no: opts.no ?? 'No', def: opts.def ?? true, corner: opts.corner ?? false, resolve })
+        setPending({ kind: 'confirm', message, title: opts.title ?? 'Confirm', yes: opts.yes ?? 'Yes', no: opts.no ?? 'No', corner: opts.corner ?? false, resolve })
       ),
     []
   );
@@ -68,34 +69,29 @@ function Shell({ title, children }: { title: string; children: ReactNode }) {
 }
 
 function ConfirmDialog({ p, done }: { p: Extract<Pending, { kind: 'confirm' }>; done: (v: boolean) => void }) {
-  const [sel, setSel] = useState(p.def);
+  const [sel, setSel] = useState(true);
   const selRef = useRef(sel);
   selRef.current = sel;
-  useScreen({
-    title: p.title,
-    swallow: true,
-    kind: 'modal',
-    noPeriod: true,
-    keys: {
-      Y: () => done(true),
-      N: () => done(false),
-      Escape: () => done(false),
-      Enter: () => done(selRef.current),
-      ArrowLeft: () => setSel((s) => !s),
-      ArrowRight: () => setSel((s) => !s),
-      Tab: () => setSel((s) => !s),
-    },
-    buttons: [],
-  });
+  const doneRef = useRef(done);
+  doneRef.current = done;
+  useScreen({ title: p.title, swallow: true, kind: 'modal', noPeriod: true, keys: {}, buttons: [] });
+  useLayoutEffect(() => {
+    window.focus();
+    return listenConfirmKeys(window, {
+      sel: () => selRef.current,
+      toggle: () => setSel((s) => !s),
+      answer: (v) => doneRef.current(v),
+    });
+  }, []);
   return (
-    <div className="fixed bottom-6 right-[155px] z-50 min-w-[110px] max-w-[340px] border border-tb-ink bg-white px-4 pb-1 pt-3 text-[15px] shadow-md">
+    <div role="alertdialog" aria-modal="true" aria-label={p.title} className="fixed bottom-6 right-[155px] z-50 min-w-[110px] max-w-[340px] border border-tb-ink bg-white px-4 pb-1 pt-3 text-[15px] shadow-md">
       <div className="pb-6">{p.message}</div>
       <div className="text-[14px]">
-        <span onClick={() => done(true)} className={`cursor-pointer font-bold ${sel ? 'bg-tb-sel' : 'text-tb-top'}`}>
+        <span role="button" onClick={() => done(true)} className={`cursor-pointer font-bold ${sel ? 'bg-tb-sel' : 'text-tb-top'}`}>
           {p.yes}
         </span>{' '}
         or{' '}
-        <span onClick={() => done(false)} className={`cursor-pointer font-bold ${!sel ? 'bg-tb-sel' : 'text-tb-top'}`}>
+        <span role="button" onClick={() => done(false)} className={`cursor-pointer font-bold ${!sel ? 'bg-tb-sel' : 'text-tb-top'}`}>
           {p.no}
         </span>
       </div>

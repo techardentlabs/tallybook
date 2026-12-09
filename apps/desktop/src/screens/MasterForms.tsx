@@ -72,7 +72,7 @@ export function GroupForm({ id, onSaved }: { id?: number; onSaved?: (g: Group) =
   };
 
   const remove = async () => {
-    if (!id || !(await dialogs.confirm('Delete ?', { title: 'Delete', def: false }))) return;
+    if (!id || !(await dialogs.confirm('Delete ?', { title: 'Delete' }))) return;
     try {
       await books.deleteGroup(id);
       bump();
@@ -222,7 +222,7 @@ export function LedgerForm({ id, presetName, onSaved }: LedgerFormProps) {
   };
 
   const remove = async () => {
-    if (!id || !(await dialogs.confirm('Delete ?', { title: 'Delete', def: false }))) return;
+    if (!id || !(await dialogs.confirm('Delete ?', { title: 'Delete' }))) return;
     try {
       await books.deleteLedger(id);
       bump();
